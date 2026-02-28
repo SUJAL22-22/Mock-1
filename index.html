@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="style.css">
+<title>Invoice with Calculation</title>
+
+
+</head>
+
+<body>
+
+<h1>Invoice with Calculation</h1>
+
+<div class="wrapper">
+
+
+<div class="invoice">
+<h2>INVOICE</h2>
+
+<div class="row">
+<input type="text" id="customer" placeholder="Customer Name">
+<input type="text" id="invNo" placeholder="Inv No">
+</div>
+
+<div class="row">
+<input type="text" id="address" placeholder="Address">
+<input type="date" id="date">
+</div>
+
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Particular</th>
+<th>Qty</th>
+<th>Rate</th>
+<th>Disc%</th>
+<th>Amount</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="invoiceBody"></tbody>
+</table>
+
+<button class="btn add-btn" onclick="addRow()">+ Add Item</button>
+
+<div class="gst-section">
+<div class="row">
+<div class="display-field">GST Rate (%): <input type="number" id="gstRate" value="10" min="0" max="100" step="0.1" onchange="calculate()" style="width: 80px; text-align: center;"></div>
+<div class="display-field">GST Amount: ₹<span id="gstAmount">0</span></div>
+</div>
+</div>
+
+<div class="summary">
+<div>Total: ₹<span id="subtotal">0</span></div>
+<div>GST (<span id="gstRateDisplay">10</span>%): ₹<span id="gst">0</span></div>
+<div><strong>Net Amt: ₹<span id="net">0</span></strong></div>
+</div>
+
+<button class="btn print-btn" onclick="window.print()">Print</button>
+<button class="btn reset-btn" onclick="resetInvoice()">Reset</button>
+
+</div>
+
+<div class="invoice bill-print-view">
+<h2>INVOICE</h2>
+
+<div class="row">
+<div class="display-field">Customer: <span id="printCustomer"></span></div>
+<div class="display-field">Inv No: <span id="printInvNo"></span></div>
+</div>
+
+<div class="row">
+<div class="display-field">Address: <span id="printAddress"></span></div>
+<div class="display-field">Inv Date: <span id="printDate"></span></div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Particular</th>
+<th>Qty</th>
+<th>Rate</th>
+<th>Disc%</th>
+<th>Amount</th>
+</tr>
+</thead>
+<tbody id="printBody"></tbody>
+</table>
+
+<div class="summary">
+<div>Total: ₹<span id="printSubtotal">0</span></div>
+<div>GST (<span id="printGstRateDisplay">10</span>%): ₹<span id="printGst">0</span></div>
+<div><strong>Net Amt: ₹<span id="printNet">0</span></strong></div>
+</div>
+
+</div>
+
+</div>
+
+<script>
+let rowCount = 0;
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('customer').addEventListener('input', syncCustomerInfo);
+  document.getElementById('invNo').addEventListener('input', syncCustomerInfo);
+  document.getElementById('address').addEventListener('input', syncCustomerInfo);
+  document.getElementById('date').addEventListener('input', syncCustomerInfo);
+  
+  document.getElementById('date').valueAsDate = new Date();
+  syncCustomerInfo();
+});
+
+function syncCustomerInfo() {
+  document.getElementById('printCustomer').textContent = document.getElementById('customer').value || '---';
+  document.getElementById('printInvNo').textContent = document.getElementById('invNo').value || '---';
+  document.getElementById('printAddress').textContent = document.getElementById('address').value || '---';
+  
+  const dateValue = document.getElementById('date').value;
+  if (dateValue) {
+    const date = new Date(dateValue);
+    document.getElementById('printDate').textContent = date.toLocaleDateString('en-IN');
+  } else {
+    document.getElementById('printDate').textContent = '---';
+  }
+}
+
+function addRow(){
+  rowCount++;
+  const table = document.getElementById("invoiceBody");
+
+  const row = document.createElement("tr");
+  row.innerHTML = `
+    <td>${rowCount}</td>
+    <td><input type="text" placeholder="Item Name" onchange="calculate()"></td>
+    <td><input type="number" min="1" value="1" onchange="calculate()"></td>
+    <td><input type="number" min="1" value="0" onchange="calculate()"></td>
+    <td><input type="number" min="0" max="100" value="0" onchange="calculate()"></td>
+    <td class="amount">0</td>
+    <td><button class="btn remove-btn" onclick="removeRow(this)">X</button></td>
+  `;
+
+  table.appendChild(row);
+  calculate();
+}
+
+function removeRow(btn){
+  btn.parentElement.parentElement.remove();
+  calculate();
+}
+
+function calculate(){
+  const rows = document.querySelectorAll("#invoiceBody tr");
+  let subtotal = 0;
+  const printTable = document.getElementById("printBody");
+  
+  printTable.innerHTML = "";
+
+  rows.forEach((row, index)=>{
+    const particular = row.children[1].children[0].value || '';
+    const qty = parseFloat(row.children[2].children[0].value) || 0;
+    const rate = parseFloat(row.children[3].children[0].value) || 0;
+    const disc = parseFloat(row.children[4].children[0].value) || 0;
+
+    if(qty <= 0 || rate <= 0){
+      row.children[5].innerText = "0";
+      const printRow = document.createElement("tr");
+      printRow.innerHTML = `
+        <td>${index + 1}</td>
+        <td>${particular}</td>
+        <td>${qty}</td>
+        <td>${rate}</td>
+        <td>${disc}</td>
+        <td class="amount">0.00</td>
+      `;
+      printTable.appendChild(printRow);
+      return;
+    }
+
+    let total = qty * rate;
+    let discountAmount = total * (disc/100);
+    let finalAmount = total - discountAmount;
+
+    row.children[5].innerText = finalAmount.toFixed(2);
+    subtotal += finalAmount;
+    
+    const printRow = document.createElement("tr");
+    printRow.innerHTML = `
+      <td>${index + 1}</td>
+      <td>${particular}</td>
+      <td>${qty}</td>
+      <td>${rate}</td>
+      <td>${disc}</td>
+      <td class="amount">${finalAmount.toFixed(2)}</td>
+    `;
+    printTable.appendChild(printRow);
+  });
+
+  const gstRateInput = document.getElementById("gstRate");
+  const gstRate = parseFloat(gstRateInput.value) / 100 || 0;
+  const gst = subtotal * gstRate;
+  const net = subtotal + gst;
+
+  document.getElementById("subtotal").innerText = subtotal.toFixed(2);
+  document.getElementById("gst").innerText = gst.toFixed(2);
+  document.getElementById("net").innerText = net.toFixed(2);
+  document.getElementById("gstAmount").innerText = gst.toFixed(2);
+  document.getElementById("gstRateDisplay").innerText = gstRateInput.value;
+  
+  document.getElementById("printSubtotal").innerText = subtotal.toFixed(2);
+  document.getElementById("printGst").innerText = gst.toFixed(2);
+  document.getElementById("printNet").innerText = net.toFixed(2);
+  document.getElementById("printGstRateDisplay").innerText = gstRateInput.value;
+}
+
+function resetInvoice(){
+  document.getElementById("invoiceBody").innerHTML="";
+  document.getElementById("printBody").innerHTML="";
+  document.getElementById("subtotal").innerText="0";
+  document.getElementById("gst").innerText="0";
+  document.getElementById("net").innerText="0";
+  document.getElementById("gstAmount").innerText="0";
+  document.getElementById("gstRateDisplay").innerText="10";
+  document.getElementById("printSubtotal").innerText="0";
+  document.getElementById("printGst").innerText="0";
+  document.getElementById("printNet").innerText="0";
+  document.getElementById("printGstRateDisplay").innerText="10";
+  
+  document.getElementById('customer').value = '';
+  document.getElementById('invNo').value = '';
+  document.getElementById('address').value = '';
+  document.getElementById('date').valueAsDate = new Date();
+  document.getElementById('gstRate').value = '10';
+  
+  syncCustomerInfo();
+  rowCount=0;
+}
+</script>
+
+</body>
+</html>
